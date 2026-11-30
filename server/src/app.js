@@ -30,7 +30,7 @@ export function createApp({ health = createHealth(), configFile = CONFIG, hosted
   // Read on every request so editing customer.config.json shows up on reload.
   api.get('/flow', (_req, res) => { res.set('Cache-Control', 'no-store'); res.json({ ...buildFlow(loadCast(configFile)), hosted }); });
   api.get('/pattern', (req, res) => { res.set('Cache-Control', 'no-store'); const id = PATHS.some((p) => p.id === req.query.path) ? req.query.path : 'privilege'; res.json(buildPattern(id)); });
-  // What this build is, for the banner and for verifying a deploy by content (not by a 200).
+  // What this build is, for the page and for verifying a deploy by content (not by a 200).
   api.get('/info', (_req, res) => { res.set('Cache-Control', 'no-store'); res.json({ mode: modeFrom(), simulated: true, hosted, source: 'mock', realAvailable: false }); });
   // Rule 19: the Mock/Real toggle. Only MODE=mock exists (config.js refuses anything else), so Real is never
   // available: the switch keeps Mock and Real is refused with the reason.
