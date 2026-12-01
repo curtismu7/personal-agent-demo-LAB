@@ -44,7 +44,7 @@ describe("App", () => {
     expect(screen.getByTestId("mode-modal").textContent).toMatch(/MOCK/);
     expect(screen.getByTestId("mode-modal").textContent).toMatch(/Every host, token and approval here is a teaching value\. Nothing talks to a real tenant, and this page makes no call to one\./);
     expect(screen.getByTestId("mode-modal").textContent).not.toMatch(/Hosted simulation/);
-    expect(screen.getByTestId("mode-select").textContent).toMatch(/Mock/);
+    expect(screen.getByTestId("mode-mock")).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByTestId("sim-banner")).toBeNull();
     expect(document.querySelector("main .banner")).toBeNull();
   });
@@ -91,7 +91,7 @@ describe("App", () => {
     expect(within(bar).getByTestId("mode-badge").textContent).toMatch(/Mock/);
     expect(within(bar).getByRole("button", { name: "12 steps" })).toHaveAttribute("aria-current", "page");
     expect(bar.querySelector(".shell-right")).not.toBeNull();
-    expect(within(bar).getByTestId("mode-select")).toBeTruthy();
+    expect(within(bar).getByTestId("mode-seg")).toBeTruthy();
     expect(within(bar).getByRole("button", { name: "Try a held request" })).toBeTruthy();
     const main = container.querySelector("main");
     expect(main.firstElementChild).toBe(main.querySelector("h1"));
