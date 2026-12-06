@@ -125,12 +125,14 @@ export default function App() {
 
   // The chat's plan, acted on with the page's own mechanisms (rule 31: the chat never re-implements
   // the walkthrough — the stepper, the modal and the reset are the page's, shared with the buttons).
+  // The walkthrough plan uses the Simulate button's own control (unpause + step 0), so the diagram
+  // actually steps through as the reply promises.
   const chatActions = useMemo(() => ({
     jumpTo: (hopN) => {
       const h = flow?.hops?.[hopN - 1];
       if (h) goToHash(h.first);
     },
-    runWalkthrough: () => stepper.goTo(0),
+    runWalkthrough: () => stepper.simulate(),
     openHeld: () => setHolding(true),
   }), [flow, goToHash, stepper]);
 

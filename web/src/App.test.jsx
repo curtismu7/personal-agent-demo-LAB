@@ -12,9 +12,10 @@ const FLOW = {
   hops: [{ n: 1, title: "Discover", first: 0, last: 1, say: "say one" }, { n: 2, title: "Call", first: 2, last: 2, say: "say two" }],
 };
 
-afterEach(() => { cleanup(); sessionStorage.clear(); vi.restoreAllMocks(); for (const k of Object.keys(holds)) delete holds[k]; });
+afterEach(() => { cleanup(); sessionStorage.clear(); vi.restoreAllMocks(); for (const k of Object.keys(holds)) delete holds[k]; chatBody = { mode: "mock", reply: "", ok: true, plan: { action: "none" } }; chatStatus = 200; });
 const holds = {};
 let chatBody = { mode: "mock", reply: "Jumping to step 2 — the lab's own walkthrough text for that hop is on the track above the diagram.", ok: true, plan: { action: "none" } };
+let chatStatus = 200;
 const mockFetch = (flow = FLOW) => vi.spyOn(globalThis, "fetch").mockImplementation(async (url, opts = {}) => {
   const u = String(url);
   const ws = (opts.headers || {})["x-workspace"] || "none";
@@ -24,7 +25,7 @@ const mockFetch = (flow = FLOW) => vi.spyOn(globalThis, "fetch").mockImplementat
   if (u.endsWith("/api/hold")) return { ok: true, json: async () => ({ workspace: ws, decision: holds[ws] || null }) };
   if (u.endsWith("/api/hold/decision")) { holds[ws] = JSON.parse(opts.body).decision; return { ok: true, json: async () => ({ workspace: ws, decision: holds[ws] }) }; }
   if (u.endsWith("/api/reset")) { delete holds[ws]; return { ok: true, json: async () => ({ reset: "ok", workspace: ws }) }; }
-  if (u.endsWith("/api/chat")) return { ok: true, status: 200, json: async () => chatBody };
+  if (u.endsWith("/api/chat")) return { ok: chatStatus < 400, status: chatStatus, json: async () => chatBody };
   return { ok: true, json: async () => ({}) };
 });
 
@@ -294,11 +295,13 @@ describe("the agent chat drives the lab (rule 31, sweep §5)", () => {
 
   it("an error status renders as a chat error line, never a thrown promise", async () => {
     chatBody = { error: "bad_message", message: "The message is empty." };
+    chatStatus = 400; // the mock now honors the status, so the adapter's 400 branch really runs
     mockFetch();
     render(<App />);
     const chat = await screen.findByTestId("chat-panel");
     fireEvent.change(within(chat).getByTestId("chat-input"), { target: { value: "x" } });
     fireEvent.click(within(chat).getByTestId("chat-send"));
     await waitFor(() => expect(within(chat).getAllByTestId("chat-msg-agent").length).toBeGreaterThan(0));
+    expect(within(chat).getByTestId("chat-msg-agent")).toHaveTextContent(/empty/);
   });
 });
