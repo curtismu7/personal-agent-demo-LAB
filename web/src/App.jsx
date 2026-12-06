@@ -6,6 +6,7 @@ import { useDiagramStepper } from "./hooks/useDiagramStepper";
 import { REFIT_EVENT } from "./hooks/useFitOnResize";
 import { wrapMessages } from "./wrapMessages";
 import ApprovalModal from "./components/ApprovalModal";
+import ChatPanel from "./chat-agent/ChatPanel";
 import { workspaceFetch } from "./workspace";
 import PatternDiagram from "./components/PatternDiagram";
 import ShelfLink from "./components/ShelfLink.jsx";
@@ -16,6 +17,33 @@ import ModeModal from "./mode-modal/ModeModal.jsx";
 import talkMd from "../../docs/talk-track.md?raw";
 
 const VERSION = (() => { try { return JSON.parse(fs.readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version || null; } catch { return null; } })();
+
+// The chat panel's session, shared by the chat-agent kit (rule 31). Starters in the visitor's words;
+// the note says what Mock does here (this lab is mock only: the chat plans, the page acts).
+const CHAT_STARTERS = [
+  "Show my benefits",
+  "How does the gateway check the token?",
+  "What does the member approve?",
+  "Why does the assistant need a signed assertion?",
+  "Show me a held request",
+];
+const CHAT_NOTE = {
+  mock: "SIMULATED agent. No model is called: it reads your message and plans the walkthrough for you — jumping to the hop, running the 12 steps, or opening the simulated held request. Every word it quotes is this lab's own.",
+  real: "SIMULATED agent. This lab has a mock mode only, so the chat plans the walkthrough whatever the toggle says.",
+};
+// The kit's onSend spreads its return into the agent message: adapt the API's { status, body } to
+// { text, run, error }, and ACT on the plan exactly as the page's own buttons act.
+async function chatSend(message, ctx) {
+  const r = await workspaceFetch("/api/chat", { method: "POST", body: JSON.stringify({ message }) });
+  const body = await r.json().catch(() => ({}));
+  if (r.status === 400) return { error: true, text: body.message || body.error || `The chat failed (HTTP ${r.status}).` };
+  if (!r.ok) return { error: true, text: body.message || body.error || `The chat failed (HTTP ${r.status}).` };
+  const plan = body.plan ?? { action: "none" };
+  if (plan.action === "held" && ctx?.openHeld) ctx.openHeld();
+  if (plan.action === "walkthrough" && ctx?.runWalkthrough) ctx.runWalkthrough();
+  if (plan.action === "hop" && ctx?.jumpTo && Number.isInteger(plan.hop)) ctx.jumpTo(plan.hop);
+  return { text: body.reply ?? "", ok: body.ok };
+}
 
 // The hop the focused message belongs to (null while the walkthrough is off).
 export const hopFor = (hops, step) => (step < 0 ? null : hops.find((h) => step >= h.first && step <= h.last) || null);
@@ -95,6 +123,17 @@ export default function App() {
     return () => window.removeEventListener("hashchange", open);
   }, [flow, goToHash]);
 
+  // The chat's plan, acted on with the page's own mechanisms (rule 31: the chat never re-implements
+  // the walkthrough — the stepper, the modal and the reset are the page's, shared with the buttons).
+  const chatActions = useMemo(() => ({
+    jumpTo: (hopN) => {
+      const h = flow?.hops?.[hopN - 1];
+      if (h) goToHash(h.first);
+    },
+    runWalkthrough: () => stepper.goTo(0),
+    openHeld: () => setHolding(true),
+  }), [flow, goToHash, stepper]);
+
   const source = useMemo(() => (flow ? wrapMessages(flow.source) : ""), [flow]);
   const hop = flow ? hopFor(flow.hops, stepper.step) : null;
 
@@ -156,6 +195,8 @@ export default function App() {
         </TopMenu>
       </header>
       <main className={`app${presenter ? " app--presenter" : ""}`}>
+      {/* Rule 31: the chat is the lab's front door — the first thing in main, above the walkthrough. */}
+      <ChatPanel mode="mock" starters={CHAT_STARTERS} note={CHAT_NOTE} onSend={(message) => chatSend(message, chatActions)} />
       <h1>{flow.title}</h1>
       {!presenter && <p className="intro">{flow.intro}</p>}
 

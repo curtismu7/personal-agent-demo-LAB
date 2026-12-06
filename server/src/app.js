@@ -11,6 +11,7 @@ import { buildFlow, loadCast } from './flow.js';
 import { hostedFrom, modeFrom } from './config.js';
 import { PATHS, buildPattern } from './patternData.js';
 import { createWorkspaces, workspaceFrom } from './workspaces.js';
+import { mountChat } from './chatRoutes.js';
 import { shelfInfo } from './shelfLink.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -55,6 +56,9 @@ export function createApp({ health = createHealth(), configFile = CONFIG, hosted
   }));
   // Reset clears this workspace's decision only; the walkthrough itself lives in the browser.
   api.post('/reset', withWorkspace((ws, _req, res) => { workspaces.reset(ws); res.json({ reset: 'ok', workspace: ws }); }));
+  // The chat (rule 31): mounted inside the api router, before its 404 — same Host/origin guards and
+  // 1 kB body limit. Mock only (this lab has no Real): the interpreter returns a plan the page acts on.
+  mountChat(api, { withWorkspace });
   api.use((_req, res) => res.status(404).json({ error: 'not_found' }));
   app.get('/api/shelf', (_req, res) => { res.set('Cache-Control', 'no-store'); res.json(shelfInfo()); }); // the header "Shelf" button
   app.use('/api', api);

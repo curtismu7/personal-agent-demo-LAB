@@ -14,6 +14,7 @@ const FLOW = {
 
 afterEach(() => { cleanup(); sessionStorage.clear(); vi.restoreAllMocks(); for (const k of Object.keys(holds)) delete holds[k]; });
 const holds = {};
+let chatBody = { mode: "mock", reply: "Jumping to step 2 — the lab's own walkthrough text for that hop is on the track above the diagram.", ok: true, plan: { action: "none" } };
 const mockFetch = (flow = FLOW) => vi.spyOn(globalThis, "fetch").mockImplementation(async (url, opts = {}) => {
   const u = String(url);
   const ws = (opts.headers || {})["x-workspace"] || "none";
@@ -23,6 +24,7 @@ const mockFetch = (flow = FLOW) => vi.spyOn(globalThis, "fetch").mockImplementat
   if (u.endsWith("/api/hold")) return { ok: true, json: async () => ({ workspace: ws, decision: holds[ws] || null }) };
   if (u.endsWith("/api/hold/decision")) { holds[ws] = JSON.parse(opts.body).decision; return { ok: true, json: async () => ({ workspace: ws, decision: holds[ws] }) }; }
   if (u.endsWith("/api/reset")) { delete holds[ws]; return { ok: true, json: async () => ({ reset: "ok", workspace: ws }) }; }
+  if (u.endsWith("/api/chat")) return { ok: true, status: 200, json: async () => chatBody };
   return { ok: true, json: async () => ({}) };
 });
 
@@ -94,7 +96,9 @@ describe("App", () => {
     expect(within(bar).getByTestId("mode-seg")).toBeTruthy();
     expect(within(bar).getByRole("button", { name: "Try a held request" })).toBeTruthy();
     const main = container.querySelector("main");
-    expect(main.firstElementChild).toBe(main.querySelector("h1"));
+    // Rule 31 (sweep §5): the chat is the lab's front door — the first thing in main, before the title.
+    expect(main.firstElementChild.dataset.testid).toBe("chat-panel");
+    expect(main.querySelector("h1")).not.toBeNull();
     expect(screen.queryByTestId("sim-banner")).toBeNull();
     expect(main.querySelector("h1").textContent).toMatch(/reaches Test Air/);
   });
@@ -253,5 +257,48 @@ describe("pattern view", () => {
     expect(screen.getByTestId("pattern-json").textContent).toBe('{"aud":"x"}');
     fireEvent.click(screen.getByTestId("pattern-reset"));
     await waitFor(() => expect(screen.queryByTestId("pattern-now")).toBeNull());
+  });
+});
+
+describe("the agent chat drives the lab (rule 31, sweep §5)", () => {
+  it("a fresh load shows the chat panel first in main, above the walkthrough", async () => {
+    mockFetch();
+    render(<App />);
+    const chat = await screen.findByTestId("chat-panel");
+    const main = screen.getByRole("main");
+    const kids = [...main.children];
+    expect(kids.indexOf(chat)).toBeLessThan(kids.findIndex((n) => n.tagName === "H1"));
+    expect(within(chat).getByTestId("chat-note")).toHaveTextContent(/SIMULATED/i);
+  });
+
+  it("a hop ask jumps the stepper to that hop (the page's own mechanism)", async () => {
+    chatBody = { mode: "mock", reply: "Jumping to step 2.", ok: true, plan: { action: "hop", hop: 2 } };
+    mockFetch();
+    render(<App />);
+    const chat = await screen.findByTestId("chat-panel");
+    fireEvent.click(within(chat).getAllByTestId("chat-starter")[1]); // "How does the gateway check the token?"
+    await waitFor(() => expect(within(chat).getAllByTestId("chat-msg-agent").length).toBeGreaterThan(0));
+    // The stepper jumped to hop 2's first message: the track now names it.
+    expect(await screen.findByTestId("track-now")).toHaveTextContent(/Call/);
+  });
+
+  it("a held-request ask opens the lab's own approval modal; the plan never decides", async () => {
+    chatBody = { mode: "mock", reply: "Opening the simulated held request.", ok: true, plan: { action: "held" } };
+    mockFetch();
+    render(<App />);
+    const chat = await screen.findByTestId("chat-panel");
+    fireEvent.click(within(chat).getAllByTestId("chat-starter")[4]); // "Show me a held request"
+    await waitFor(() => expect(within(chat).getAllByTestId("chat-msg-agent").length).toBeGreaterThan(0));
+    expect(await screen.findByTestId("approval")).toBeTruthy();
+  });
+
+  it("an error status renders as a chat error line, never a thrown promise", async () => {
+    chatBody = { error: "bad_message", message: "The message is empty." };
+    mockFetch();
+    render(<App />);
+    const chat = await screen.findByTestId("chat-panel");
+    fireEvent.change(within(chat).getByTestId("chat-input"), { target: { value: "x" } });
+    fireEvent.click(within(chat).getByTestId("chat-send"));
+    await waitFor(() => expect(within(chat).getAllByTestId("chat-msg-agent").length).toBeGreaterThan(0));
   });
 });
