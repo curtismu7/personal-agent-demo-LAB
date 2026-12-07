@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.1.0 (unreleased)
+- PingAir Airlines is now the default cast from byte-identical shared brand files at `1f764b44` (program PingAir Miles, host `pingair`). Existing `customer.config.json` overrides still take precedence; `get_my_benefits` and `benefits:read` are unchanged.
 - AirGuard Airlines is the default story (airlines vertical): the cast is brand AirGuard Airlines, program AirGuard Rewards, host `airguard` (was a health insurer), and the sample result reads as a loyalty tier instead of an insurance plan. Protocol names `get_my_benefits` and `benefits:read` are unchanged. A retired-names test guards the old brands.
 - Verification mark in the header: the shared `VerifyMark` (vendored from AI-DEMO-Standalone `shared/verify-mark`, byte for byte, pinned) shows this lab's Verified / In progress mark from the demo shelf, beside the Shelf link inside the top menu. It reads the same `GET /api/shelf` call the Shelf link makes, so it shows through the lab-proxy (where that call reaches the shelf) and nothing when the lab is opened on its own port, when the shelf has no mark for it, or when the shelf is unreachable.
 - PingOne Protect added to step 6 (sign-in, risk evaluation and consent): new participant "Risk engine PingOne Protect" and two messages (risk evaluation with browser signals, risk level back), so the story is now 28 messages and 8 participants; still twelve steps. The evaluation is a stub with fixed values; the AI-agent-type detection claim is labelled UNVERIFIED. Learning Hub pack gains a Protect glossary term.

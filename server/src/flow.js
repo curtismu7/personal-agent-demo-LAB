@@ -2,8 +2,9 @@
 import fs from 'node:fs';
 import { scanHosts } from './safety.js';
 import { DETAILS, HOPS, PAYLOADS, SOURCE } from './flowData.js';
+import { AIRLINE } from './brand/airlineBrand.js';
 
-export const DEFAULT_CAST = { brand: 'AirGuard Airlines', program: 'AirGuard Rewards', host: 'airguard' };
+export const DEFAULT_CAST = { brand: AIRLINE.name, program: AIRLINE.loyaltyProgram, host: AIRLINE.host };
 const TOKEN = /\{\{(\w+)\}\}/g;
 const MAX_CAST = 40;
 const MESSAGE = /^\s*\w+--?>>\w+:/;

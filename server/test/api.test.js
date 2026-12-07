@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { rawHttp, withServer } from './helpers.js';
+import { AIRLINE } from '../src/brand/airlineBrand.js';
 
 test('GET /api/health answers demo-health/1, ready and offline', async () => {
   await withServer(async (url) => {
@@ -30,7 +31,7 @@ test('GET /api/flow returns the filled story; customer.config.json is read on ea
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'door-')), 'customer.config.json');
   await withServer(async (url) => {
     let j = await (await fetch(`${url}/api/flow`)).json();
-    assert.match(j.title, /AirGuard Airlines/);
+    assert.ok(j.title.includes(AIRLINE.name));
     assert.equal(j.payloads.length, 28);
     assert.equal(j.hops.length, 12);
     fs.writeFileSync(file, JSON.stringify({ cast: { brand: 'Example Air' } }));
