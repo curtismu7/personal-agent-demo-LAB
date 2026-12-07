@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DEFAULT_CAST, buildFlow, loadCast, messageCount, rawStory, unfilled } from '../src/flow.js';
 import { scanHosts, scanKeys } from '../src/safety.js';
+import { AIRLINE, findRetiredNames } from '../src/brand/airlineBrand.js';
 
 test('the story has one payload slot per message and the 12 steps cover every message once, in order', () => {
   const r = rawStory();
@@ -34,19 +35,31 @@ test('the default story names no real company or customer', () => {
 // Retired names: the earlier brands of this story and the airline family, plus the insurance wording the old story used.
 const RETIRED = ['northwind', 'meridian air', 'skyline air', 'northwind air', 'meridian journeys', 'contoso air', 'tessera travel', 'fabrikam', 'harbor', 'vellum', ' ppo', 'coverage'];
 
-test('the default story is AirGuard Airlines (airlines), on host airguard, with no retired brand or insurance wording', async () => {
-  assert.deepEqual(DEFAULT_CAST, { brand: 'AirGuard Airlines', program: 'AirGuard Rewards', host: 'airguard' });
+test('the default story is PingAir Airlines (airlines), on host pingair, with no retired brand or insurance wording', async () => {
+  assert.deepEqual(DEFAULT_CAST, { brand: AIRLINE.name, program: AIRLINE.loyaltyProgram, host: AIRLINE.host });
   const { buildPattern, PATHS } = await import('../src/patternData.js');
-  const text = (JSON.stringify(buildFlow()) + JSON.stringify(PATHS.map(({ id }) => buildPattern(id)))).toLowerCase();
+  const rendered = JSON.stringify(buildFlow()) + JSON.stringify(PATHS.map(({ id }) => buildPattern(id)));
+  const text = rendered.toLowerCase();
   assert.ok(!text.includes("airlines's"), 'no clumsy possessive of the brand');
-  assert.ok(text.includes('airguard airlines mcp gateway'), 'the brand shows in the diagram source');
-  assert.ok(text.includes('https://mcp.airguard.example/mcp'), 'the host token is airguard');
+  assert.ok(text.includes(`${AIRLINE.name} MCP gateway`.toLowerCase()), 'the brand shows in the diagram source');
+  assert.ok(text.includes(`https://mcp.${AIRLINE.host}.example/mcp`), 'the host token is pingair');
   for (const w of RETIRED) assert.ok(!text.includes(w), `retired name or wording in the default story: ${w}`);
+  assert.deepEqual(findRetiredNames(rendered), []);
   assert.deepEqual(unfilled(text, DEFAULT_CAST), []);
 });
 
 test('a story that names a token the cast does not define is reported as unfilled', () => {
   assert.deepEqual(unfilled('Show my {{program}} {{tool}}', DEFAULT_CAST), ['tool']);
+});
+
+test("a saved customer's old-brand cast override still wins over the PingAir default", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'door-'));
+  const file = path.join(dir, 'customer.config.json');
+  fs.writeFileSync(file, JSON.stringify({ cast: { brand: 'AirGuard Airlines' } }));
+  const cast = loadCast(file);
+  assert.equal(cast.brand, 'AirGuard Airlines');
+  assert.equal(cast.program, AIRLINE.loyaltyProgram);
+  assert.ok(buildFlow(cast).source.includes('AirGuard Airlines MCP gateway'));
 });
 
 test('customer.config.json changes the cast; bad values fall back, extra keys are ignored', () => {

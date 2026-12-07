@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import App, { hopFor, MODE_LINES } from "./App.jsx";
 import { setJsonView } from "./components/JsonPane.jsx";
+import { AIRLINE } from "../../server/src/brand/airlineBrand.js";
+import { buildFlow } from "../../server/src/flow.js";
 
 const FLOW = {
   title: "How an AI assistant reaches Test Air's member benefits",
@@ -36,6 +38,13 @@ describe("hopFor", () => {
 });
 
 describe("App", () => {
+  it("renders the actual default server flow with the shared PingAir cast", async () => {
+    mockFetch(buildFlow());
+    render(<App />);
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(AIRLINE.name);
+    expect(document.body.textContent).not.toContain("AirGuard");
+  });
+
   it("opens on the MOCK modal with the lab's line and the mock mode, with the story title; the old banner is gone", async () => {
     mockFetch();
     render(<App />);
